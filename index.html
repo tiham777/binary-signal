@@ -5325,8 +5325,8 @@ addEventListener('pointerdown',function(){
 if(!/^https?:$/.test(location.protocol))return;
 var link=document.querySelector('link[rel="icon"]'),img=new Image();
 img.onload=function(){
-  function png(z,round){var c=document.createElement('canvas');c.width=c.height=z;var x=c.getContext('2d');x.fillStyle='#000';if(round&&x.roundRect){x.beginPath();x.roundRect(0,0,z,z,z*.22);x.fill();}else x.fillRect(0,0,z,z);x.drawImage(img,z*.1,z*.1,z*.8,z*.8);return c.toDataURL('image/png');}
-  var icons=[];[192,512].forEach(function(z){['any','maskable'].forEach(function(p){var u=png(z,p==='any');icons.push({src:u,sizes:z+'x'+z,type:'image/png',purpose:p});});});
+  function png(z){var c=document.createElement('canvas');c.width=c.height=z;var x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,z,z);x.drawImage(img,z*.1,z*.1,z*.8,z*.8);return c.toDataURL('image/png');}
+  var icons=[];[192,512].forEach(function(z){var u=png(z);['any','maskable'].forEach(function(p){icons.push({src:u,sizes:z+'x'+z,type:'image/png',purpose:p});});});
   var url=location.href.split(/[?#]/)[0];
   var m={id:url,name:'TIHAM Binary Signal Bot',short_name:'TIHAM Bot',start_url:url,scope:new URL('./',url).href,display:'standalone',background_color:'#000000',theme_color:'#000000',icons:icons};
   var l=document.createElement('link');l.rel='manifest';l.href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(m));document.head.appendChild(l);
