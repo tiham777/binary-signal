@@ -1938,10 +1938,10 @@ function SCANNER_BUILD_IND(cs) {
 }
 
 /* ============ M16 PAPER TRADING VERIFIER ============ */
-/* trade hours, Bangladesh time (UTC+6): 11:00 AM up to 10:00 PM */
+/* trade hours, Bangladesh time (UTC+6): 1:00 PM up to 10:00 PM */
 function inTradeHours(ts) {
   var m = Math.floor(ts / 60000 + 360) % 1440;
-  return m >= 660 && m < 1320;
+  return m >= 780 && m < 1320;
 }
 var PTV = (function () {
   var API = {};
@@ -2294,10 +2294,10 @@ function setExport(txt){$('copyBox').classList.add('has-content');$('copyPrev').
    hero, signal form, results panel, watchlist + chart, trade log, MM, learn.
    ===================================================================== */
 
-/* ---------- pairs: genuine Deriv forex symbols only ----------
-   CAD/JPY and CHF/JPY do NOT exist on the Deriv feed (verified) and the old
-   app synthesized them by dividing other pairs. Both removed: no fabricated candles. */
-var PAIRS = ["EUR/USD","GBP/USD","USD/JPY","AUD/USD","USD/CAD","USD/CHF","NZD/USD","EUR/GBP","EUR/JPY","GBP/JPY","AUD/JPY","EUR/AUD","EUR/CAD","EUR/CHF","AUD/CAD","AUD/CHF","GBP/AUD","GBP/CAD","GBP/CHF","NZD/JPY"];
+/* ---------- pairs ----------
+   CAD/JPY and CHF/JPY are not on the Deriv feed: TradingView charts work for them,
+   but Signal chart, quotes and scans have no data. No synthesized candles. */
+var PAIRS = ["EUR/USD","GBP/USD","USD/JPY","AUD/USD","USD/CAD","USD/CHF","EUR/GBP","EUR/JPY","GBP/JPY","CAD/JPY","CHF/JPY","AUD/JPY","EUR/AUD","EUR/CAD","EUR/CHF","AUD/CAD","AUD/CHF","GBP/AUD","GBP/CAD","GBP/CHF"];
 var TFS = [{ l: "1 Minute", s: 60 }, { l: "3 Minutes", s: 180 }, { l: "5 Minutes", s: 300 }];
 var st = { mode: 'live', pair: 'ALL', tf: TFS[0], dir: 'ALL', view: null, live: null, fut: null, busy: false, seen: {}, research: null, backtest: {} };
 
@@ -2464,7 +2464,7 @@ async function liveScan(silent) {
       if (c._score < ENG_CFG.quality.minScore) { base.why = ['Quality score ' + c._score + ' below the ' + ENG_CFG.quality.minScore + ' threshold']; rejected.push(base); return; }
       var late = (MDM.serverNow() - (r.cs[c._i].t + c._tfMin * 60000)) / 1000;
       if (late > (c._tfMin <= 1 ? 20 : 45)) { base.why = ['Too late to enter: the signal candle closed ' + Math.round(late) + 's ago. Wait for the next candle close (keep Auto scan on).']; rejected.push(base); return; }
-      if (!inTradeHours(r.cs[c._i].t + c._tfMin * 60000)) { base.why = ['Outside trade hours (11:00 AM - 10:00 PM BD time)']; rejected.push(base); return; }
+      if (!inTradeHours(r.cs[c._i].t + c._tfMin * 60000)) { base.why = ['Outside trade hours (1:00 PM - 10:00 PM BD time)']; rejected.push(base); return; }
       if (news) { base.why = ['High-impact news window: ' + news.cur + ' ' + news.title]; rejected.push(base); return; }
       if (SLM.isDuplicate(r.pair, c, r.cs)) { base.why = ['Duplicate: this exact setup on this candle is already recorded']; rejected.push(base); return; }
       qualified.push(base);
@@ -2956,7 +2956,7 @@ async function runGen(silent) {
   try {
     if (fxClosed()) showClosed();
     else if (!inTradeHours(MDM.serverNow())) {
-      $('list').innerHTML = emptyHTML('Outside Trade Hours', 'Signals are given from 11:00 AM to 10:00 PM Bangladesh time.');
+      $('list').innerHTML = emptyHTML('Outside Trade Hours', 'Signals are given from 1:00 PM to 10:00 PM Bangladesh time.');
       $('allBox').innerHTML = ''; setSummary(''); $('countMeta').textContent = '';
       $('copyBox').classList.remove('has-content'); $('copyPrev').textContent = 'Nothing to export'; $('copyBtn').disabled = true; $('dlBtn').disabled = true;
       paint($('list'));
@@ -3188,6 +3188,16 @@ function chgPct(p,mid){
   if(termFirst[p]===undefined)termFirst[p]=mid;
   return (mid-termFirst[p])/termFirst[p]*100;
 }
+/* display only: CAD/JPY and CHF/JPY worked out from USD rates, shown about 1 minute late.
+   Never used for candles or signals. */
+var crossHist={};
+function crossPx(p,pairs){
+  var d={'CAD/JPY':'USD/CAD','CHF/JPY':'USD/CHF'}[p];if(!d)return null;
+  var a=pairs['USD/JPY'],b=pairs[d],h=crossHist[p]||(crossHist[p]=[]),now=Date.now();
+  if(a&&b)h.push({t:now,v:(a.bid+a.ask)/(b.bid+b.ask)});
+  while(h.length>1&&h[1].t<=now-60000)h.shift();
+  return h.length?h[0].v:null;
+}
 function renderQuotes(pairs){
   var list=$('termList');
   if(!list.dataset.built){
@@ -3198,7 +3208,7 @@ function renderQuotes(pairs){
   PAIRS.forEach(function(p){
     var q=pairs[p],el=list.querySelector('[data-p="'+p+'"]');
     if(!el)return;
-    if(!q){el.children[1].textContent='--';el.children[2].textContent='--';return;}
+    if(!q){var x=crossPx(p,pairs);el.children[1].textContent=x===null?'--':fmtPx(x);el.children[2].textContent='--';el.title=x===null?'':'Estimated from USD rates, about 1 minute old';return;}
     var mid=(q.bid+q.ask)/2,ch=chgPct(p,mid);
     el.children[1].textContent=fmtPx(q.px||(q.bid+q.ask)/2); /* same price the chart candles use */
     el.children[2].textContent=(ch>=0?'+':'')+ch.toFixed(2)+'%';
@@ -4081,7 +4091,7 @@ html[data-theme="dark"] .tv-box::after{background:#050505}
 /* light mode: patch 0.22px higher */
 html:not([data-theme="dark"]) .tv-box{--logo-y:28.83px}
 @media(max-width:700px){html:not([data-theme="dark"]) .tv-box{--logo-y:26.83px}}
-.tv-box iframe{width:100%;height:100%;border:0;display:block}
+.tv-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .tv-bar{display:flex;gap:6px;flex:1;align-items:center}
 .tv-bar button,.tv-bar a{padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text-dim);font:700 11px 'JetBrains Mono',monospace;cursor:pointer;text-decoration:none}
 .tv-bar .on{border-color:var(--primary);color:var(--primary)}
@@ -4116,17 +4126,25 @@ html[data-theme="dark"] #tvCd{background:#030303;border-color:#1a1a1a;border-rad
     var sym=encodeURIComponent('FX_IDC:'+m[1]+m[2]),tf=m[3];
     var theme=document.documentElement.getAttribute('data-theme')==='light'?'light':'dark';
     bar.querySelector('a').href='https://www.tradingview.com/chart/?symbol='+sym+'&interval='+tf;
-    if(!tv){holder.innerHTML='';holder.appendChild(cd);last='';if(typeof drawTerm==='function')drawTerm();window.dispatchEvent(new Event('resize'));return;}
+    if(!tv){if(typeof drawTerm==='function')drawTerm();window.dispatchEvent(new Event('resize'));return;}
     var cfg={autosize:true,symbol:(window.tvVolumeOn?'OANDA:':'FX_IDC:')+m[1]+m[2],interval:tf,timezone:'Asia/Dhaka',theme:theme,style:'1',locale:'en',
       hide_side_toolbar:false,hide_top_toolbar:false,allow_symbol_change:true,save_image:false,hide_volume:!window.tvVolumeOn,hide_legend:true,support_host:'https://www.tradingview.com'};
     if(theme==='dark'){cfg.backgroundColor='#000000';cfg.gridColor='rgba(242,242,242,0.06)';}
     var src='https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#'+encodeURIComponent(JSON.stringify(cfg));
     if(src===last)return;  /* do not reload the chart unless something changed */
-    last=src;holder.innerHTML='<iframe title="TradingView chart" allowfullscreen></iframe>';holder.appendChild(cd);
-    var fr=holder.firstChild;
+    last=src;
+    /* one frame per pair/timeframe/theme, kept until the page reloads so drawings survive.
+       Frames are only hidden: removing or moving an iframe would reload it. */
+    Object.keys(frames).forEach(function(k){frames[k].el.style.visibility='hidden';});
+    cd.style.transition='opacity .12s ease';
+    if(frames[src]){
+      var f=frames[src];f.el.style.visibility='visible';cd.style.opacity=f.el.style.opacity;reloadFn=f.reload;return;
+    }
+    var fr=document.createElement('iframe');fr.title='TradingView chart';fr.allowFullscreen=true;
+    holder.appendChild(fr);
     /* keep the frame invisible until TradingView has drawn, so the white loading page never flashes */
-    fr.style.opacity='0';fr.style.transition='opacity .12s ease';cd.style.transition='opacity .12s ease';cd.style.opacity='0';
-    var shown=false;function reveal(){if(shown||!fr.isConnected)return;shown=true;fr.style.opacity='1';cd.style.opacity='1';}
+    fr.style.opacity='0';fr.style.transition='opacity .12s ease';cd.style.opacity='0';
+    var shown=false;function reveal(){if(shown||!fr.isConnected)return;shown=true;fr.style.opacity='1';if(last===src)cd.style.opacity='1';}
     fr.addEventListener('load',function(){setTimeout(reveal,180);});
     setTimeout(reveal,3000);
     /* slow/stuck network: if the frame has not finished loading, retry automatically (up to 3 times) */
@@ -4138,9 +4156,10 @@ html[data-theme="dark"] #tvCd{background:#030303;border-color:#1a1a1a;border-rad
       tries++;load();watch();
     },10000);})();
     reloadFn=function(){loaded=false;tries=0;shown=false;fr.style.opacity='0';load();setTimeout(reveal,3000);};
+    frames[src]={el:fr,reload:reloadFn};
     fr.src=src;
   }
-  var reloadFn=null;
+  var reloadFn=null,frames={};
   addEventListener('tvvol',show);
   var rb=document.createElement('button');rb.type='button';rb.textContent='\u21bb';rb.title='Reload chart';rb.setAttribute('aria-label','Reload chart');
   rb.addEventListener('click',function(e){e.stopPropagation();if(mode==='tv'&&reloadFn)reloadFn();});
@@ -5614,6 +5633,21 @@ html[data-theme="dark"] body #liveCard #tvVol{background:#000;border:1px solid #
 </style>
 <style>/* back-to-top button removed */
 #pp-top{display:none!important}
+</style>
+<style id="light-white-scan-export">
+/* light mode: white Scan button and Export List box instead of green */
+html:root:not([data-theme="dark"]) body #gen#gen#gen,
+html:root:not([data-theme="dark"]) body #gen#gen#gen:hover{background:#fff!important;color:#131722!important;border:1px solid #e0e3eb!important;box-shadow:0 2px 8px rgba(19,23,34,.08)!important}
+html:root:not([data-theme="dark"]) body #gen#gen#gen:hover{background:#f6f7f9!important}
+html:root:not([data-theme="dark"]) body #gen#gen#gen svg{color:#131722!important}
+html:root:not([data-theme="dark"]) body #gen#gen#gen::before{display:none!important}
+html:root:not([data-theme="dark"]) body #copyBox#copyBox{background:#fff!important;border:1px solid #e0e3eb!important}
+/* CALL / PUT: selected state in neutral grey instead of green/red */
+html:root:not([data-theme="dark"]) body .toggle.active:is(.t-call,.t-put):not(#_):not(#__):not(#___):not(#____){background:#f0f1f3!important;color:#131722!important;border-color:#c9ccd3!important;box-shadow:none!important}
+html:root:not([data-theme="dark"]) body .toggle.active:is(.t-call,.t-put):not(#_):not(#__):not(#___):not(#____) :is(span,svg){color:#131722!important}
+html:root:not([data-theme="dark"]) body .toggle.active:is(.t-call,.t-put):not(#_):not(#__):not(#___):not(#____) .toggle-icon{background:#131722!important;color:#fff!important}
+/* dark mode: stop the browser painting a white sheet behind the TradingView frame while it loads */
+html[data-theme="dark"] body #liveCard#liveCard .tv-box iframe:not(#_):not(#__){color-scheme:normal!important;background:#000!important}
 </style>
 </body>
 </html>
