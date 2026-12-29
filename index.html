@@ -59,6 +59,20 @@ document.addEventListener('DOMContentLoaded',show);setTimeout(show,6000);})();
 <script>
 (function(){try{var s=localStorage.getItem('qx-theme');document.documentElement.setAttribute('data-theme',s==='light'?'light':'dark');}catch(e){}})();
 </script>
+<script>
+/* remove saved NZD/USD and NZD/JPY records before the app loads them */
+(function(){
+  var bad=/^NZD\/?(USD|JPY)$/;
+  function clean(v){
+    if(Array.isArray(v))return v.filter(function(x){return !(x&&bad.test(x.pair));}).map(clean);
+    if(v&&typeof v==='object')Object.keys(v).forEach(function(k){v[k]=clean(v[k]);});
+    return v;
+  }
+  try{Object.keys(localStorage).forEach(function(k){
+    try{var s=localStorage.getItem(k);if(!/NZD\/?(USD|JPY)/.test(s))return;localStorage.setItem(k,JSON.stringify(clean(JSON.parse(s))));}catch(e){}
+  });}catch(e){}
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800;900&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -932,7 +946,7 @@ html body #tradeCard:not(.show-stats) #statsRow{display:none}
       <input type="time" id="newsTime" aria-label="Time">
       <select id="newsCur" aria-label="Currency">
         <option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option>
-        <option>AUD</option><option>CAD</option><option>CHF</option><option>NZD</option>
+        <option>AUD</option><option>CAD</option><option>CHF</option>
       </select>
       <select id="newsImp" aria-label="Impact">
         <option value="high">High impact</option>
