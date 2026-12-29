@@ -1816,6 +1816,16 @@ function levelBlock(cs, i, dir, atr) {
   }
   return null;
 }
+/* BIG CANDLE GUARD: a candle whose BODY (wicks ignored) is far larger than this pair's recent normal pauses its signals
+   on that candle and the next 3. */
+var BIG_CANDLE_X = 2.5, BIG_CANDLE_WAIT = 3;
+function bigCandle(cs, i) {
+  for (var j = i; j >= Math.max(20, i - BIG_CANDLE_WAIT); j--) {
+    var normal = cs.slice(j - 20, j).reduce(function (t, c) { return t + Math.abs(c.c - c.o); }, 0) / 20, size = Math.abs(cs[j].c - cs[j].o);
+    if (normal > 0 && size >= BIG_CANDLE_X * normal) return { ago: i - j, times: size / normal };
+  }
+  return null;
+}
 var SCANNER = (function () {
   var API = {};
 
@@ -1882,6 +1892,7 @@ var SCANNER = (function () {
       cd._detectedTs = nowServer; cd._confirmedTs = nowServer;
       cd._dataQuality = v;
       cd._levelBlock = levelBlock(cs, i, cd.dir, a);
+      cd._bigCandle = bigCandle(cs, i);
     });
     return { pair: pair, cs: cs, forming: forming, ind: ind, i: i, ctx: ctx, candidates: cands, validation: v, rows1m: rows1m, tfMin: tfMin };
   };
@@ -2497,6 +2508,7 @@ async function liveScan(silent) {
         spread: v.spread, trend: c.trend, vol: c.vol, momo: c.momo, newsBlocked: !!news
       };
       if (!c._mandatoryOK) { rejected.push(base); return; }
+      if (c._bigCandle) { base.why = ['Unusually big candle (' + c._bigCandle.times.toFixed(1) + 'x normal) ' + (c._bigCandle.ago ? c._bigCandle.ago + ' candle(s) ago' : 'just closed') + ': waiting for the market to settle']; rejected.push(base); return; }
       if (c._levelBlock) { base.why = [(c.dir < 0 ? 'Support' : 'Resistance') + ' at ' + fmtP(c._levelBlock.level) + ' held ' + c._levelBlock.touches + ' times and is not properly broken']; rejected.push(base); return; }
       if (c._score < ENG_CFG.quality.minScore) { base.why = ['Quality score ' + c._score + ' below the ' + ENG_CFG.quality.minScore + ' threshold']; rejected.push(base); return; }
       var late = (MDM.serverNow() - (r.cs[c._i].t + c._tfMin * 60000)) / 1000;
