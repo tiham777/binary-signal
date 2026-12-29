@@ -1795,6 +1795,27 @@ var SMX = (function () {
 /* ============ M14 SCANNER: causal context builder + pipeline ============ */
 /* CANDLE PATTERNS: a soft score adjustment, never a gate and never a signal by itself.
    Reversals count only after a move, at the bottom (bullish) or top (bearish) of the last 30 candles. */
+/* LEVEL GUARD: no trade INTO a respected support/resistance until a candle closes properly beyond it.
+   Trades pointing away from the level (reversals) are not affected. */
+function levelBlock(cs, i, dir, atr) {
+  var s = dir < 0 ? 1 : -1; /* DOWN looks at support; UP mirrors prices to look at resistance */
+  var low = function (k) { return s > 0 ? cs[k].l : -cs[k].h; };
+  var body = function (k) { return Math.min(s * cs[k].o, s * cs[k].c); };
+  var close = s * cs[i].c, tol = 0.2 * atr, from = Math.max(0, i - 40);
+  for (var k = from; k < i; k++) {
+    var levels = [low(k), body(k)];
+    for (var n = 0; n < 2; n++) {
+      var L = levels[n], gap = close - L;
+      if (gap < -0.25 * atr || gap > 0.4 * atr) continue; /* properly broken, or not near yet */
+      var touches = 0, last = -9;
+      for (var j = from; j < i; j++) {
+        if (j - last >= 2 && (Math.abs(low(j) - L) <= tol || Math.abs(body(j) - L) <= tol) && s * cs[j + 1].c >= L - tol) { touches++; last = j; }
+      }
+      if (touches >= 3) return { level: s * L, touches: touches };
+    }
+  }
+  return null;
+}
 var SCANNER = (function () {
   var API = {};
 
@@ -1860,6 +1881,7 @@ var SCANNER = (function () {
       cd._session = ctx.session; cd._htfLabel = ctx.htf.label; cd._regime = ctx.regime;
       cd._detectedTs = nowServer; cd._confirmedTs = nowServer;
       cd._dataQuality = v;
+      cd._levelBlock = levelBlock(cs, i, cd.dir, a);
     });
     return { pair: pair, cs: cs, forming: forming, ind: ind, i: i, ctx: ctx, candidates: cands, validation: v, rows1m: rows1m, tfMin: tfMin };
   };
@@ -2475,6 +2497,7 @@ async function liveScan(silent) {
         spread: v.spread, trend: c.trend, vol: c.vol, momo: c.momo, newsBlocked: !!news
       };
       if (!c._mandatoryOK) { rejected.push(base); return; }
+      if (c._levelBlock) { base.why = [(c.dir < 0 ? 'Support' : 'Resistance') + ' at ' + fmtP(c._levelBlock.level) + ' held ' + c._levelBlock.touches + ' times and is not properly broken']; rejected.push(base); return; }
       if (c._score < ENG_CFG.quality.minScore) { base.why = ['Quality score ' + c._score + ' below the ' + ENG_CFG.quality.minScore + ' threshold']; rejected.push(base); return; }
       var late = (MDM.serverNow() - (r.cs[c._i].t + c._tfMin * 60000)) / 1000;
       if (late > (c._tfMin <= 1 ? 20 : 45)) { base.why = ['Too late to enter: the signal candle closed ' + Math.round(late) + 's ago. Wait for the next candle close (keep Auto scan on).']; rejected.push(base); return; }
