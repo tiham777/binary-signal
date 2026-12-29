@@ -5663,5 +5663,11 @@ html:root:not([data-theme="dark"]) body .toggle.active:is(.t-call,.t-put):not(#_
 /* dark mode: stop the browser painting a white sheet behind the TradingView frame while it loads */
 html[data-theme="dark"] body #liveCard#liveCard .tv-box iframe:not(#_):not(#__){color-scheme:normal!important;background:#000!important}
 </style>
+<style id="dark-badges-switch">
+html:root[data-theme="dark"] body .label-num:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h){background:transparent!important;color:#cfcfcf!important;border:1px solid #222!important;box-shadow:none!important}
+html:root[data-theme="dark"] body .switch span:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h),html:root[data-theme="dark"] body .switch input:checked+span:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h){background:transparent!important;box-shadow:inset 0 0 0 1px #2a2a2a!important}
+html:root[data-theme="dark"] body .switch span:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h)::before{background:#333!important}
+html:root[data-theme="dark"] body .switch input:checked+span:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f):not(#g):not(#h)::before{background:#8a8a8a!important}
+</style>
 </body>
 </html>
