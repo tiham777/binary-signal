@@ -2968,7 +2968,7 @@ function levelBlock(cs, i, dir, atr) {
     var levels = [low(k), body(k)];
     for (var n = 0; n < 2; n++) {
       var L = levels[n], gap = close - L;
-      if (gap < -0.25 * atr || gap > 0.4 * atr) continue; /* properly broken, or not near yet */
+      if (gap < -0.75 * atr || gap > 1.0 * atr) continue; /* properly broken, or not near yet */
       var touches = 0, last = -9;
       for (var j = from; j < i; j++) {
         if (j - last >= 2 && (Math.abs(low(j) - L) <= tol || Math.abs(body(j) - L) <= tol) && s * cs[j + 1].c >= L - tol) { touches++; last = j; }
